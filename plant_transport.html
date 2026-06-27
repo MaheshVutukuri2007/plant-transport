@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Plant Transport — Xylem vs Phloem</title>
+  <style>
+    :root{
+      --bg:#0d1b12;--bg2:#122018;--panel:#1e3528;--border:#2e5040;
+      --xylem:#3fa9f5;--xylem-dark:#1a6db5;--phloem:#7ed957;--phloem-dark:#3a8c1a;
+      --glucose:#f5a623;--mineral:#8ecfff;--soil:#3d2810;--leaf:#2a6e1a;
+      --text:#d4f0c0;--muted:#7aad8a;--star:#f5c842;--bad:#ff7b6e
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;overflow:hidden}
+    button,input,[draggable]{font:inherit}
+    button{border:1px solid var(--border);border-radius:14px;background:#15271d;color:var(--text);padding:10px 12px;cursor:pointer;transition:.2s transform,.2s box-shadow,.2s border-color}
+    button:hover,button:focus-visible{transform:translateY(-1px);outline:2px solid #ffffff55;outline-offset:2px}
+    .app{height:100%;display:grid;grid-template-rows:54px 1fr}
+    header{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;background:#0a160f;border-bottom:1px solid var(--border)}
+    h1{font-size:18px;margin:0;letter-spacing:.2px}
+    .tabs{display:flex;gap:8px}
+    .tab{padding:8px 14px;border-radius:999px}
+    .tab.active{border-color:var(--phloem);box-shadow:0 0 0 2px #7ed95733 inset;color:white}
+    main{min-height:0}
+    #simView{height:100%;display:grid;grid-template-columns:210px minmax(260px,1fr)200px}
+    aside{background:var(--panel);border-right:1px solid var(--border);padding:12px;overflow:auto}
+    #rightPanel{border-right:0;border-left:1px solid var(--border)}
+    .section{border:1px solid var(--border);background:#14261c;border-radius:18px;padding:10px;margin-bottom:10px}
+    .section h2{font-size:13px;color:var(--muted);margin:0 0 8px;text-transform:uppercase;letter-spacing:.08em}
+    .stack{display:grid;gap:8px}
+    .modeBtn[data-mode=xylem].active{box-shadow:0 0 18px #3fa9f588;border-color:var(--xylem)}
+    .modeBtn[data-mode=phloem].active{box-shadow:0 0 18px #7ed95788;border-color:var(--phloem)}
+    .modeBtn[data-mode=both].active{box-shadow:0 0 18px #f5a62388;border-color:var(--glucose)}
+    .blue{background:linear-gradient(180deg,var(--xylem),var(--xylem-dark));color:#04111c}
+    .green{background:linear-gradient(180deg,var(--phloem),var(--phloem-dark));color:#031506}
+    .amber{background:linear-gradient(180deg,#ffd46b,var(--glucose));color:#211100}
+    .toggle.on{box-shadow:0 0 18px #f5a62388;border-color:var(--glucose)}
+    label{display:grid;gap:5px;font-size:13px;color:var(--text)}
+    input[type=range]{width:100%;accent-color:var(--glucose)}
+    #stageWrap{position:relative;min-width:0;min-height:0;background:var(--bg2)}
+    canvas{display:block;width:100%;height:100%}
+    .card{border:1px solid var(--border);border-radius:16px;background:#14261c;padding:10px;margin-bottom:10px}
+    .card.hidden{display:none}
+    .badge{display:inline-block;border-radius:999px;padding:3px 9px;margin-bottom:7px;color:#06110a;font-size:12px;font-weight:800;letter-spacing:.06em}
+    .badge.x{background:var(--xylem)} .badge.p{background:var(--phloem)} .badge.a{background:var(--glucose)}
+    .infoText{font-size:13px;line-height:1.35;margin:4px 0 10px}
+    .meter{height:9px;background:#0b1811;border:1px solid var(--border);border-radius:999px;overflow:hidden;margin:3px 0 8px}
+    .meter span{display:block;height:100%;width:10%;background:var(--glucose);transition:.15s width}
+    .tool{user-select:none;display:flex;align-items:center;gap:7px;border:1px solid var(--border);border-radius:14px;background:#102018;padding:9px;cursor:grab;margin-bottom:7px}
+    .tool.measuring{border-color:var(--glucose);box-shadow:0 0 16px #f5a62388}
+    .tool svg{width:25px;height:25px;flex:0 0 auto}
+    #readout{display:none;border:1px solid var(--glucose);border-radius:14px;background:#281d08;color:#ffe6a8;padding:10px;font-size:13px;line-height:1.3}
+    #readout.show{display:block}
+    #splash{position:absolute;inset:0;z-index:10;display:grid;place-items:center;background:var(--bg)}
+    #splash.hide{display:none}
+    .splashBox{text-align:center;width:min(92%,560px)}
+    .plantSvg{width:150px;height:180px;transform-origin:50% 100%;animation:sway 3s ease-in-out infinite alternate}
+    @keyframes sway{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
+    .splashBox h2{font-size:clamp(36px,7vw,66px);margin:10px 0;color:white}
+    .splashBox p{color:var(--muted);margin:0 0 22px}
+    .splashBtns{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+    .challenge{display:none;height:100%;overflow:auto;padding:16px;background:linear-gradient(135deg,#071510,#10231a)}
+    .challenge.show{display:block}
+    .challengeTop{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px}
+    .puzzles{display:grid;grid-template-columns:repeat(3,minmax(240px,1fr));gap:14px}
+    .puzzle{border:1px solid var(--border);border-radius:20px;background:var(--panel);padding:14px}
+    .puzzle h3{margin:0 0 8px;font-size:17px}
+    .q{font-size:14px;line-height:1.35;color:#eaffdb}
+    .opt{display:block;width:100%;text-align:left;margin-top:8px;border-radius:12px}
+    .opt.good{background:#153d20;border-color:var(--phloem)} .opt.bad{background:#462018;border-color:var(--bad)}
+    .feedback{min-height:42px;margin-top:10px;font-size:13px;color:var(--text);line-height:1.35}
+    .stars{font-size:20px;color:var(--star);letter-spacing:2px;margin:8px 0}
+    .retry{display:none;margin-top:6px}
+    .mini{height:44px;margin:8px 0;display:none}
+    .mini.show{display:block}
+    .droplist{display:grid;gap:9px;margin-top:10px}
+    .molecule,.dropzone{border:1px dashed var(--border);border-radius:12px;padding:9px;background:#102018;min-height:42px}
+    .molecule{cursor:grab;border-style:solid}
+    .dropzone.over{border-color:var(--glucose);box-shadow:0 0 13px #f5a62355}
+    .matchGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    @media (max-width:860px){
+      html,body{overflow:auto}
+      .app{height:auto;min-height:100%}
+      #simView{grid-template-columns:1fr;grid-template-rows:auto 62vh auto}
+      aside{border:0;border-bottom:1px solid var(--border)}
+      #rightPanel{border:0;border-top:1px solid var(--border)}
+      .puzzles{grid-template-columns:1fr}
+      header{position:sticky;top:0;z-index:20}
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>🌿 Plant Transport 🌿</h1>
+      <nav class="tabs" aria-label="Views">
+        <button id="simTab" class="tab active">Simulation</button>
+        <button id="challengeTab" class="tab">🎮 Challenge</button>
+      </nav>
+    </header>
+    <main>
+      <section id="simView" aria-label="Plant transport simulation">
+        <aside id="leftPanel">
+          <div class="section">
+            <h2>Transport</h2>
+            <div class="stack">
+              <button class="modeBtn blue" data-mode="xylem">💧 Xylem</button>
+              <button class="modeBtn green" data-mode="phloem">🍃 Phloem</button>
+              <button class="modeBtn amber" data-mode="both">⚡ Both</button>
+            </div>
+          </div>
+          <div class="section">
+            <h2>Environment</h2>
+            <div class="stack">
+              <label>💧 Water <input id="water" type="range" min="0" max="100" value="58"></label>
+              <label>☀️ Sunlight <input id="sun" type="range" min="0" max="100" value="62"></label>
+              <label>🌡️ Temperature <input id="temp" type="range" min="10" max="45" value="28"></label>
+            </div>
+          </div>
+          <div class="section">
+            <h2>Superpowers</h2>
+            <div class="stack">
+              <button id="freeze">⏸ Freeze Time</button>
+              <button id="slow" class="toggle">🐢 Slow 0.1×</button>
+              <button id="gravity" class="toggle">🔄 Flip Gravity</button>
+              <button id="xrayBtn" class="toggle">🔬 Cell X-Ray</button>
+            </div>
+          </div>
+        </aside>
+        <div id="stageWrap">
+          <canvas id="stage" aria-label="Animated plant transport canvas"></canvas>
+          <div id="splash">
+            <div class="splashBox">
+              <svg class="plantSvg" viewBox="0 0 120 150" aria-hidden="true">
+                <path d="M60 139C57 104 58 76 60 41" stroke="#7ed957" stroke-width="9" stroke-linecap="round"/>
+                <ellipse cx="39" cy="72" rx="28" ry="13" fill="#2a6e1a" transform="rotate(-28 39 72)"/>
+                <ellipse cx="81" cy="54" rx="29" ry="13" fill="#2a6e1a" transform="rotate(25 81 54)"/>
+                <ellipse cx="62" cy="31" rx="24" ry="12" fill="#7ed957" transform="rotate(-6 62 31)"/>
+                <path d="M61 140c-20-13-32-20-47-14M61 140c21-12 34-20 48-12" stroke="#3d2810" stroke-width="8" stroke-linecap="round"/>
+              </svg>
+              <h2>🌿 Plant Transport</h2>
+              <p>Discover how plants move water and food through invisible tubes</p>
+              <div class="splashBtns">
+                <button class="blue splashStart" data-mode="xylem">💧 Start Xylem</button>
+                <button class="green splashStart" data-mode="phloem">🍃 Start Phloem</button>
+                <button class="amber splashStart" data-mode="both">⚡ See Both</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <aside id="rightPanel">
+          <div id="xylemCard" class="card hidden">
+            <span class="badge x">XYLEM</span>
+            <div class="infoText">Dead hollow cells. Carry water + minerals upward only. Cohesion-tension pulls the chain.</div>
+            <small>Flow Rate</small><div class="meter"><span id="flowMeter"></span></div>
+            <small>Root Pressure</small><div class="meter"><span id="rootMeter"></span></div>
+          </div>
+          <div id="phloemCard" class="card hidden">
+            <span class="badge p">PHLOEM</span>
+            <div class="infoText">Living sieve cells. Carry glucose from source (leaf) to sinks (roots, fruits). Companion cells help load sugar.</div>
+            <small>Sugar Concentration</small><div class="meter"><span id="sugarMeter"></span></div>
+            <small>Phloem Pressure</small><div class="meter"><span id="pressMeter"></span></div>
+          </div>
+          <div id="xrayCard" class="card hidden">
+            <span class="badge a">CELL X-RAY</span>
+            <div class="infoText">Xylem is dead and hollow with pits. Phloem is living, has sieve plates, and works with companion cells.</div>
+          </div>
+          <div class="section">
+            <h2>Drag Tools</h2>
+            <div class="tool" draggable="true" data-tool="micro">
+              <svg viewBox="0 0 32 32"><path fill="#f5a623" d="M13 3h6v4h-6zM10 7h12v4H10z"/><path fill="none" stroke="#d4f0c0" stroke-width="3" d="M16 10v7c0 4-3 7-7 7h14"/><circle cx="9" cy="24" r="4" fill="#7ed957"/></svg>🔬 Microscope
+            </div>
+            <div class="tool" draggable="true" data-tool="ruler">📏 Flow ruler</div>
+            <div class="tool" draggable="true" data-tool="sugar">🧪 pH / sugar drop</div>
+            <div class="tool" draggable="true" data-tool="thermo">🌡️ Thermometer</div>
+            <div id="readout"></div>
+          </div>
+        </aside>
+      </section>
+      <section id="challengeView" class="challenge" aria-label="Challenge puzzles">
+        <div class="challengeTop">
+          <h2 style="margin:0">🎮 Challenge</h2>
+          <button class="backSim">↩ Back to Simulation</button>
+        </div>
+        <div class="puzzles">
+          <article class="puzzle mcq" data-puzzle="0" data-answer="B">
+            <h3>The Wilting Plant 🥀</h3>
+            <div class="q">A plant is wilting badly. The leaves are drooping. What has failed in the xylem system?</div>
+            <div class="stars">○ ○ ○</div>
+            <button class="opt" data-choice="A">A. Not enough sunlight reaching leaves</button>
+            <button class="opt" data-choice="B">B. Root not absorbing enough water — xylem cannot pull</button>
+            <button class="opt" data-choice="C">C. Phloem is blocked at the stem</button>
+            <button class="opt" data-choice="D">D. Too many glucose molecules produced</button>
+            <svg class="mini wilt" viewBox="0 0 120 44"><path d="M60 40V10" stroke="#7ed957" stroke-width="5"/><ellipse cx="42" cy="19" rx="22" ry="8" fill="#2a6e1a"><animateTransform attributeName="transform" type="rotate" values="0 42 19;25 42 19;0 42 19" dur="1s" repeatCount="indefinite"/></ellipse><ellipse cx="78" cy="19" rx="22" ry="8" fill="#2a6e1a"><animateTransform attributeName="transform" type="rotate" values="0 78 19;-25 78 19;0 78 19" dur="1s" repeatCount="indefinite"/></ellipse></svg>
+            <div class="feedback"></div><button class="retry">↩ Try again</button><button class="backSim">↩ Back to Simulation</button>
+          </article>
+          <article class="puzzle mcq" data-puzzle="1" data-answer="B">
+            <h3>Blocked Phloem 🚧</h3>
+            <div class="q">You ring-bark a tree (remove all phloem at the trunk). What happens above and below the cut after one week?</div>
+            <div class="stars">○ ○ ○</div>
+            <button class="opt" data-choice="A">A. Leaves wilt immediately because water is blocked</button>
+            <button class="opt" data-choice="B">B. Sugar builds up above the cut; roots starve below</button>
+            <button class="opt" data-choice="C">C. Nothing changes — xylem carries everything anyway</button>
+            <button class="opt" data-choice="D">D. Only the fruits are affected, nothing else</button>
+            <svg class="mini sugarMini" viewBox="0 0 120 44"><path d="M60 4v36" stroke="#7ed957" stroke-width="8"/><path d="M46 20h28" stroke="#f5a623" stroke-width="4"/><g fill="#f5a623"><circle cx="50" cy="9" r="4"/><circle cx="60" cy="12" r="4"/><circle cx="70" cy="8" r="4"/></g><path d="M60 40c-20-8-32-9-44-4M60 40c18-8 30-9 44-4" stroke="#777" stroke-width="4"/></svg>
+            <div class="feedback"></div><button class="retry">↩ Try again</button><button class="backSim">↩ Back to Simulation</button>
+          </article>
+          <article class="puzzle match" data-puzzle="2">
+            <h3>Match the Molecule 🔬</h3>
+            <div class="q">Drag each molecule to the correct transport tube</div>
+            <div class="stars">○ ○ ○</div>
+            <div class="matchGrid">
+              <div class="droplist" id="molecules">
+                <div class="molecule" draggable="true" data-mol="water">💧 Water drop</div>
+                <div class="molecule" draggable="true" data-mol="glucose">🟠 Glucose dot</div>
+                <div class="molecule" draggable="true" data-mol="mineral">🔷 Mineral crystal</div>
+              </div>
+              <div class="droplist">
+                <div class="dropzone" data-accept="water">Xylem</div>
+                <div class="dropzone" data-accept="glucose">Phloem</div>
+                <div class="dropzone" data-accept="mineral">Xylem</div>
+              </div>
+            </div>
+            <div class="feedback"></div><button class="retry">↩ Try again</button><button class="backSim">↩ Back to Simulation</button>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script>
+  (()=> {
+    const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+    const canvas=$("#stage"), ctx=canvas.getContext("2d"), wrap=$("#stageWrap");
+    const state={mode:"none",water:58,sun:62,temp:28,freeze:false,slow:false,gravMod:1,xray:false,
+      particles:[],evap:[],soil:[],last:0,spawnX:0,spawnP:0,dragTool:null,measure:null,msg:"",msgT:0,mouse:{x:0,y:0},audio:null,lastXSpeed:0};
+    let geom={xylem:null,phloem:null,stem:null,leaf:null,soilY:0};
+
+    function audioCtx(){ if(!state.audio) state.audio=new (window.AudioContext||window.webkitAudioContext)(); if(state.audio.state==="suspended") state.audio.resume(); return state.audio; }
+    function beep(freq=440,dur=.12,type="sine",gain=.035){
+      try{const a=audioCtx(),o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.value=freq;g.gain.value=gain;o.connect(g);g.connect(a.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+dur);o.stop(a.currentTime+dur)}catch(e){}
+    }
+    function chime(){[420,560,760].forEach((f,i)=>setTimeout(()=>beep(f,.12,"sine",.035),i*80))}
+    function buzz(){beep(130,.18,"sawtooth",.025)}
+    function freezeTone(){[360,260,180].forEach((f,i)=>setTimeout(()=>beep(f,.08,"triangle",.025),i*60))}
+    function xylemTone(speed){ if(!isActive("xylem"))return; if(Math.abs(speed-state.lastXSpeed)>.04){beep(260+speed*120,.06,"sine",.012); state.lastXSpeed=speed} }
+    function phloemPulse(){ if(isActive("phloem")&&!state.freeze && Math.random()<.006+state.sun/16000) beep(95+state.sun*.8,.08,"triangle",.01) }
+
+    function resize(){const r=wrap.getBoundingClientRect(); const d=Math.min(devicePixelRatio||1,2); canvas.width=Math.max(320,r.width*d); canvas.height=Math.max(340,r.height*d); ctx.setTransform(d,0,0,d,0,0)}
+    addEventListener("resize",resize); resize();
+
+    function isActive(m){return state.mode===m||state.mode==="both"}
+    function startMode(m){state.mode=m; $("#splash").classList.add("hide"); updateUI(); audioCtx(); if(m==="xylem")beep(420); if(m==="phloem")beep(180); if(m==="both"){beep(420);setTimeout(()=>beep(190),120)}}
+    $$(".splashStart,.modeBtn").forEach(b=>b.addEventListener("click",()=>startMode(b.dataset.mode)));
+    $("#water").oninput=e=>state.water=+e.target.value; $("#sun").oninput=e=>state.sun=+e.target.value; $("#temp").oninput=e=>state.temp=+e.target.value;
+    $("#freeze").onclick=()=>{state.freeze=!state.freeze; $("#freeze").textContent=state.freeze?"▶ Resume Time":"⏸ Freeze Time"; if(state.freeze)freezeTone(); updateUI()};
+    $("#slow").onclick=()=>{state.slow=!state.slow; $("#slow").classList.toggle("on",state.slow)};
+    $("#gravity").onclick=()=>{state.gravMod*=-1; $("#gravity").classList.toggle("on",state.gravMod<0); flash("⚠ Gravity flipped — xylem still flows up! Tension drives it, not gravity.",2600); beep(220,.12,"square",.018)};
+    $("#xrayBtn").onclick=()=>{state.xray=!state.xray; $("#xrayBtn").classList.toggle("on",state.xray); $("#xrayCard").classList.toggle("hidden",!state.xray)};
+    canvas.addEventListener("click",()=>{ if(state.xray){state.xray=false; $("#xrayBtn").classList.remove("on"); $("#xrayCard").classList.add("hidden")} });
+    function flash(t,ms=1600){state.msg=t;state.msgT=performance.now()+ms}
+
+    function updateUI(){
+      $$(".modeBtn").forEach(b=>b.classList.toggle("active",b.dataset.mode===state.mode));
+      $("#xylemCard").classList.toggle("hidden",!isActive("xylem"));
+      $("#phloemCard").classList.toggle("hidden",!isActive("phloem"));
+      $("#flowMeter").style.width=Math.min(100,state.water*.55+state.temp*.8)+"%";
+      $("#rootMeter").style.width=Math.min(100,state.water)+"%";
+      $("#sugarMeter").style.width=Math.min(100,state.sun)+"%";
+      $("#pressMeter").style.width=Math.min(100,state.sun*.65+state.temp*.45)+"%";
+    }
+
+    function roundRect(x,y,w,h,r,fill,stroke,lw=2){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke()}
+    function drawBase(t){
+      const w=canvas.clientWidth,h=canvas.clientHeight; const sky=ctx.createLinearGradient(0,0,0,h); sky.addColorStop(0,"#071510"); sky.addColorStop(1,"#0d2018"); ctx.fillStyle=sky; ctx.fillRect(0,0,w,h);
+      const sunX=w-70,sunY=64,glow=20+state.sun*.34; const sg=ctx.createRadialGradient(sunX,sunY,10,sunX,sunY,glow); sg.addColorStop(0,"#ffd46b"); sg.addColorStop(.45,"#f5a62388"); sg.addColorStop(1,"#f5a62300"); ctx.fillStyle=sg; ctx.beginPath();ctx.arc(sunX,sunY,glow,0,7);ctx.fill(); ctx.fillStyle="#f5a623";ctx.beginPath();ctx.arc(sunX,sunY,20,0,7);ctx.fill();
+      ctx.strokeStyle="#f5a623aa";ctx.lineWidth=2; for(let i=0;i<8;i++){let a=i*Math.PI/4,x1=sunX+27*Math.cos(a),y1=sunY+27*Math.sin(a),x2=sunX+39*Math.cos(a),y2=sunY+39*Math.sin(a);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
+      geom.soilY=h-95; const soil=ctx.createLinearGradient(0,geom.soilY,0,h); soil.addColorStop(0,"#3d2810"); soil.addColorStop(1,"#281808"); ctx.fillStyle=soil; ctx.fillRect(0,geom.soilY,w,h-geom.soilY);
+      const cx=w/2, stemTop=142, stemBot=geom.soilY+5, stemW=Math.min(142,w*.28); geom.stem={x:cx-stemW/2,y:stemTop,w:stemW,h:stemBot-stemTop}; roundRect(geom.stem.x,stemTop,stemW,stemBot-stemTop,30,"#17301f","#2e5040",3);
+      const tubeW=stemW*.33, gap=14; geom.xylem={x:cx-gap/2-tubeW,y:stemTop+18,w:tubeW,h:stemBot-stemTop-30}; geom.phloem={x:cx+gap/2,y:stemTop+18,w:tubeW,h:stemBot-stemTop-30};
+      roundRect(geom.xylem.x,geom.xylem.y,geom.xylem.w,geom.xylem.h,16,"#0d2840","#3fa9f5",2.5); roundRect(geom.phloem.x,geom.phloem.y,geom.phloem.w,geom.phloem.h,16,"#0d2010","#7ed957",2.5);
+      ctx.font="700 12px system-ui";ctx.textAlign="center";ctx.fillStyle="#bfe8ff";ctx.fillText("XYLEM",geom.xylem.x+geom.xylem.w/2,geom.xylem.y-22);ctx.fillText("Water + Minerals ↑",geom.xylem.x+geom.xylem.w/2,geom.xylem.y-7);
+      ctx.fillStyle="#d9ffc7";ctx.fillText("PHLOEM",geom.phloem.x+geom.phloem.w/2,geom.phloem.y-22);ctx.fillText("Glucose ↑↓",geom.phloem.x+geom.phloem.w/2,geom.phloem.y-7);
+      ctx.strokeStyle="#8ecfff99";ctx.lineWidth=1.4; for(let y=geom.xylem.y+20;y<geom.xylem.y+geom.xylem.h-12;y+=35){ctx.beginPath();ctx.moveTo(geom.xylem.x+7,y);ctx.lineTo(geom.xylem.x+geom.xylem.w-7,y+4);ctx.stroke()}
+      ctx.strokeStyle="#7ed957cc";ctx.setLineDash([6,5]); for(let y=geom.phloem.y+22;y<geom.phloem.y+geom.phloem.h-12;y+=40){ctx.beginPath();ctx.moveTo(geom.phloem.x+5,y);ctx.lineTo(geom.phloem.x+geom.phloem.w-5,y);ctx.stroke()} ctx.setLineDash([]);
+      drawRoots(cx,geom.soilY,t); drawLeaf(cx,98,t); if(state.water>20)drawSoilWater(t); if(isActive("phloem"))drawCompanion(t);
+    }
+    function drawLeaf(cx,y,t){
+      geom.leaf={x:cx,y:y}; ctx.save();ctx.translate(cx,y);ctx.rotate(-.08);ctx.fillStyle="#2a6e1a";ctx.beginPath();ctx.ellipse(0,0,83,34,0,0,7);ctx.fill();ctx.strokeStyle="#7ed957";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-65,0);ctx.lineTo(65,0);ctx.stroke();ctx.lineWidth=1.5; for(let i=-42;i<=42;i+=21){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i+18,-18);ctx.moveTo(i,0);ctx.lineTo(i+18,18);ctx.stroke()} ctx.restore();
+      if(isActive("phloem")){badge("Photosynthesis source",cx-75,y-54,"#7ed957"); if(state.sun>30)badge("Source: leaf",cx+36,y-48,"#f5a623")}
+      if(isActive("phloem"))badge("Sink: root",cx+48,geom.soilY-20,"#f5a623");
+      if(state.temp>30 && !state.freeze && Math.random()<.08)state.evap.push({x:cx+65,y:y-20,life:1,v:.45+Math.random()*.7});
+    }
+    function drawRoots(cx,sy,t){ctx.strokeStyle="#6a4319";ctx.lineWidth=5;ctx.lineCap="round"; for(let i=-2;i<=2;i++){let endX=cx+i*42,endY=sy+58+Math.abs(i)*8;ctx.beginPath();ctx.moveTo(cx,sy+5);ctx.quadraticCurveTo(cx+i*20,sy+35,endX,endY);ctx.stroke();ctx.fillStyle="#c08b4a";ctx.beginPath();ctx.arc(endX,endY,4,0,7);ctx.fill()}}
+    function drawSoilWater(t){const w=canvas.clientWidth; if(!state.freeze&&state.soil.length<35&&Math.random()<state.water/350)state.soil.push({x:Math.random()*w,y:geom.soilY+20+Math.random()*55,v:.25+Math.random()*.4}); ctx.fillStyle="#3fa9f5aa"; state.soil.forEach(d=>{if(!state.freeze){d.y+=d.v*state.gravMod;if(d.y<geom.soilY||d.y>canvas.clientHeight)d.y=geom.soilY+55}ctx.beginPath();ctx.arc(d.x,d.y,3,0,7);ctx.fill()})}
+    function badge(txt,x,y,c){ctx.font="700 12px system-ui";const m=ctx.measureText(txt).width+16;ctx.fillStyle=c;ctx.beginPath();ctx.roundRect(x,y,m,22,11);ctx.fill();ctx.fillStyle="#06110a";ctx.textAlign="left";ctx.fillText(txt,x+8,y+15)}
+    function drawCompanion(t){const p=geom.phloem, op=.3+.7*(.5+.5*Math.sin(t/240));ctx.strokeStyle=`rgba(126,217,87,${op})`;ctx.lineWidth=2;for(let y=p.y+28;y<p.y+p.h-20;y+=44){ctx.beginPath();ctx.arc(p.x+p.w+10,y,4,0,7);ctx.stroke()}}
+
+    function spawn(){
+      if(state.freeze||state.particles.length+state.evap.length>=120)return;
+      state.spawnX+=state.water/220; state.spawnP+=state.sun/250;
+      if(isActive("xylem")&&state.spawnX>1){state.spawnX=0; const x=geom.xylem.x+geom.xylem.w*(.25+Math.random()*.5); state.particles.push({kind:Math.random()<.22?"mineral":"water",tube:"xylem",x,y:geom.xylem.y+geom.xylem.h-8,r:Math.random()<.22?3:5})}
+      if(isActive("phloem")&&state.spawnP>1){state.spawnP=0; const x=geom.phloem.x+geom.phloem.w*(.25+Math.random()*.5); state.particles.push({kind:"glucoseD",tube:"phloem",x,y:geom.phloem.y+4,r:5}); state.particles.push({kind:"glucoseU",tube:"phloem",x:x+Math.random()*6-3,y:geom.phloem.y+geom.phloem.h-8,r:5})}
+    }
+    function updateDrawParticles(dt){
+      spawn(); const mult=state.slow?.1:1, xSpeed=Math.max(.25,1+(state.temp-25)*.02)*mult, pSpeed=(.45+state.sun/90+state.temp/180)*mult; xylemTone(xSpeed); phloemPulse();
+      const byXylem=[...state.particles].filter(p=>p.tube==="xylem").sort((a,b)=>b.y-a.y);
+      state.particles.forEach(p=>{
+        if(!state.freeze){ if(p.tube==="xylem")p.y-=xSpeed*(dt/16.67); else p.y+=(p.kind==="glucoseD"?pSpeed:-pSpeed)*(dt/16.67); }
+        ctx.fillStyle=p.kind==="water"?"#3fa9f5":p.kind==="mineral"?"#8ecfff":p.kind==="glucoseD"?"#7ed957":"#f5a623";
+        ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill();
+        if(p.kind==="water"){ctx.strokeStyle="#9ed7ff80";ctx.setLineDash([4,5]);ctx.beginPath();ctx.moveTo(p.x,p.y+p.r+2);ctx.lineTo(p.x,p.y+24);ctx.stroke();ctx.setLineDash([])}
+      });
+      ctx.strokeStyle="#9ed7ff55";ctx.lineWidth=1; for(let i=0;i<byXylem.length-1;i++){const a=byXylem[i],b=byXylem[i+1]; if(a.kind==="water"&&b.kind==="water"&&Math.abs(a.y-b.y)<58){ctx.beginPath();ctx.moveTo(a.x,a.y+5);ctx.lineTo(b.x,b.y-5);ctx.stroke()}}
+      state.particles=state.particles.filter(p=>{const alive=p.y>geom.xylem.y-8&&p.y<geom.phloem.y+geom.phloem.h+10; if(!alive&&p.tube==="xylem")state.evap.push({x:geom.leaf.x+60,y:geom.leaf.y-18,life:1,v:.7}); return alive});
+      state.evap.forEach(e=>{if(!state.freeze){e.y-=e.v*(dt/16.67);e.life-=.012*(dt/16.67)}ctx.fillStyle=`rgba(190,235,255,${Math.max(0,e.life)})`;ctx.beginPath();ctx.arc(e.x,e.y,3,0,7);ctx.fill()}); state.evap=state.evap.filter(e=>e.life>0);
+    }
+    function drawOverlay(t){
+      if(state.freeze)banner("⏸ Time frozen — inspect particle positions",44,"#f5a623"); if(state.slow)banner("🐢 Slow motion — watch individual molecules travel",76,"#7ed957"); if(state.gravMod<0)banner("⚠ Gravity flipped — xylem still flows up! Tension drives it, not gravity.",108,"#f5a623"); if(state.msg&&performance.now()<state.msgT)banner(state.msg,140,"#f5a623");
+      if(state.xray)drawXray();
+    }
+    function banner(txt,y,c){const w=canvas.clientWidth;ctx.font="700 14px system-ui";const m=Math.min(w-24,ctx.measureText(txt).width+28);ctx.fillStyle="#08130dcc";ctx.strokeStyle=c;ctx.lineWidth=1.5;ctx.beginPath();ctx.roundRect((w-m)/2,y,m,30,15);ctx.fill();ctx.stroke();ctx.fillStyle=txt.startsWith("⚠")?"#ffe6a8":varText();ctx.textAlign="center";ctx.fillText(txt,w/2,y+20)}
+    function varText(){return "#d4f0c0"}
+    function drawXray(){
+      const w=canvas.clientWidth,h=canvas.clientHeight,pw=Math.min(540,w-30),ph=260,x=(w-pw)/2,y=(h-ph)/2; ctx.fillStyle="#07100deb";ctx.strokeStyle="#f5a623";ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(x,y,pw,ph,20);ctx.fill();ctx.stroke();
+      ctx.font="800 15px system-ui";ctx.textAlign="center";ctx.fillStyle="#8ecfff";ctx.fillText("XYLEM — dead, hollow vessel",x+pw*.25,y+28);ctx.fillStyle="#d9ffc7";ctx.fillText("PHLOEM — living sieve cell",x+pw*.75,y+28);
+      roundRect(x+45,y+58,pw*.32,150,12,"#0d2840","#3fa9f5",3); ctx.strokeStyle="#8ecfff"; for(let yy=y+82;yy<y+190;yy+=28){ctx.beginPath();ctx.moveTo(x+58,yy);ctx.lineTo(x+78,yy+6);ctx.moveTo(x+45+pw*.32-14,yy);ctx.lineTo(x+45+pw*.32-34,yy+6);ctx.stroke()} ctx.fillStyle="#8ecfff";ctx.fillText("pit",x+72,y+224);
+      roundRect(x+pw*.57,y+58,pw*.28,150,12,"#0d2010","#7ed957",3);ctx.fillStyle="#7ed95799";for(let i=0;i<18;i++){ctx.beginPath();ctx.arc(x+pw*.59+Math.random()*pw*.23,y+70+Math.random()*125,1.2,0,7);ctx.fill()} ctx.strokeStyle="#7ed957";ctx.setLineDash([7,5]); for(let yy=y+90;yy<y+185;yy+=42){ctx.beginPath();ctx.moveTo(x+pw*.58,yy);ctx.lineTo(x+pw*.84,yy);ctx.stroke()}ctx.setLineDash([]);ctx.fillStyle="#d4f0c0";ctx.fillText("sieve plate",x+pw*.71,y+224);ctx.strokeStyle="#7ed957";ctx.beginPath();ctx.arc(x+pw*.89,y+128,20,0,7);ctx.stroke();ctx.fillText("CC",x+pw*.89,y+134);
+    }
+    function zone(x,y){const hit=r=>r&&x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h; if(hit(geom.xylem))return"xylem"; if(hit(geom.phloem))return"phloem"; if(hit(geom.stem))return"stem"; return"canvas"}
+    function reading(tool,z){ if(tool==="micro")return z==="stem"||z==="xylem"||z==="phloem" ? (state.xray=true,$("#xrayBtn").classList.add("on"),$("#xrayCard").classList.remove("hidden"),"🔬 Cell X-ray open — click overlay to dismiss") : "Drag microscope onto the stem."; if(tool==="ruler")return z==="xylem"?`📏 Xylem flow rate: ${(state.water*.04+state.temp*.08).toFixed(1)} cm/hour`:"Wrong tube! Try the blue xylem zone."; if(tool==="sugar")return z==="phloem"?`🧪 Phloem sugar: ${(state.sun*.012+.5).toFixed(2)} mol/L`:"Wrong tube! Try the green phloem zone."; if(tool==="thermo")return z==="stem"||z==="xylem"||z==="phloem"?`🌡️ Stem temperature: ${state.temp+2} °C`:"Drag thermometer onto the stem."; return""}
+    $$(".tool").forEach(t=>{t.addEventListener("dragstart",e=>{state.dragTool=t.dataset.tool;t.classList.add("measuring");e.dataTransfer.setData("text/plain",state.dragTool)});t.addEventListener("dragend",()=>{state.dragTool=null;t.classList.remove("measuring");$("#readout").classList.remove("show")})});
+    canvas.addEventListener("dragover",e=>{e.preventDefault(); const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,z=zone(x,y); $("#readout").textContent=reading(state.dragTool,z); $("#readout").classList.add("show")});
+    canvas.addEventListener("dragleave",()=>$("#readout").classList.remove("show")); canvas.addEventListener("drop",e=>{e.preventDefault(); const r=canvas.getBoundingClientRect(),z=zone(e.clientX-r.left,e.clientY-r.top); $("#readout").textContent=reading(state.dragTool,z); setTimeout(()=>$("#readout").classList.remove("show"),900)});
+    $$(".tool").forEach(t=>t.addEventListener("pointerdown",e=>{state.dragTool=t.dataset.tool;t.classList.add("measuring");t.setPointerCapture?.(e.pointerId)}));
+    addEventListener("pointermove",e=>{if(!state.dragTool)return; const r=canvas.getBoundingClientRect(); if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom){$("#readout").textContent=reading(state.dragTool,zone(e.clientX-r.left,e.clientY-r.top));$("#readout").classList.add("show")}else $("#readout").classList.remove("show")});
+    addEventListener("pointerup",()=>{if(state.dragTool){state.dragTool=null; $$(".tool").forEach(t=>t.classList.remove("measuring")); setTimeout(()=>$("#readout").classList.remove("show"),550)}});
+
+    function loop(now){const dt=Math.min(34,now-(state.last||now));state.last=now;resize();drawBase(now);updateDrawParticles(dt);drawOverlay(now);updateUI();requestAnimationFrame(loop)} requestAnimationFrame(loop);
+
+    function showChallenge(on){$("#simView").style.display=on?"none":"grid";$("#challengeView").classList.toggle("show",on);$("#simTab").classList.toggle("active",!on);$("#challengeTab").classList.toggle("active",on)}
+    $("#challengeTab").onclick=()=>showChallenge(true); $("#simTab").onclick=()=>showChallenge(false); $$(".backSim").forEach(b=>b.onclick=()=>showChallenge(false));
+    const attempts=[0,0,0], solved=[false,false,false], original=[...$$(".molecule")].map(n=>n.outerHTML);
+    function stars(el,n){el.querySelector(".stars").textContent=n===3?"⭐⭐⭐":n===2?"⭐⭐ ○":n===1?"⭐ ○ ○":"○ ○ ○"}
+    $$(".mcq").forEach(card=>{$$(".opt",card).forEach(opt=>opt.onclick=()=>{if(solved[card.dataset.puzzle])return; const i=+card.dataset.puzzle; attempts[i]++; const ok=opt.dataset.choice===card.dataset.answer; card.querySelectorAll(".opt").forEach(o=>o.disabled=ok); opt.classList.add(ok?"good":"bad"); if(ok){solved[i]=true; const st=Math.max(1,4-attempts[i]);stars(card,st); chime(); card.querySelector(".feedback").textContent=i===0?"✅ Correct! Without water in the roots, xylem has no liquid to pull through cohesion-tension. Root absorption is the starting point of all xylem flow.":"✅ Correct! Phloem carries glucose downward to roots. Block it and sugar piles above while roots starve. This is why ring-barking kills a tree slowly. It's called girdling."} else {stars(card,0); buzz(); card.querySelector(".mini").classList.add("show"); card.querySelector(".feedback").textContent=i===0?"❌ Wilting = loss of turgor pressure = water shortage. Think about where xylem flow begins. Try again!":"❌ Remember: xylem and phloem are separate systems. Blocking phloem stops glucose only. Where does glucose go and where does it come from? Try again!"; card.querySelector(".retry").style.display="inline-block"}})});
+    $$(".retry").forEach(btn=>btn.onclick=()=>{const card=btn.closest(".puzzle"),i=+card.dataset.puzzle; if(card.classList.contains("mcq")){card.querySelectorAll(".opt").forEach(o=>{o.disabled=false;o.classList.remove("good","bad")});card.querySelector(".mini")?.classList.remove("show")} else resetMatch(false); card.querySelector(".feedback").textContent=""; btn.style.display="none"; stars(card,0)});
+    let selectedMol="";
+    function wireMolecules(){ $$(".molecule").forEach(m=>{m.addEventListener("dragstart",e=>e.dataTransfer.setData("mol",m.dataset.mol));m.addEventListener("click",()=>{selectedMol=m.dataset.mol;$$(".molecule").forEach(x=>x.style.outline="");m.style.outline="2px solid var(--glucose)"})}) }
+    function tryMatch(z,mol){if(!mol)return; z.classList.remove("over");const card=z.closest(".puzzle"),i=2;attempts[i]++; if(mol===z.dataset.accept){z.textContent=z.textContent+" ✅"; z.dataset.done="1"; const m=$(`.molecule[data-mol="${mol}"]`); if(m)m.remove(); selectedMol=""; if($$(".dropzone[data-done='1']").length===3){solved[i]=true;stars(card,Math.max(1,4-attempts[i]));chime();card.querySelector(".feedback").textContent="✅ Perfect! Water and minerals travel in xylem. Glucose made by photosynthesis travels in phloem. Two tubes, two jobs, one plant."}} else {buzz();card.querySelector(".feedback").textContent="❌ Not quite! Remember which tube is alive and which is dead. Dead tube = xylem = water only. Living tube = phloem = sugar. Try again!";card.querySelector(".retry").style.display="inline-block"; const m=$(`.molecule[data-mol="${mol}"]`); if(m){m.animate([{transform:"translateX(0)"},{transform:"translateX(-12px)"},{transform:"translateX(12px)"},{transform:"translateX(0)"}],{duration:280})}}}
+    wireMolecules(); $$(".dropzone").forEach(z=>{z.addEventListener("dragover",e=>{e.preventDefault();z.classList.add("over")});z.addEventListener("dragleave",()=>z.classList.remove("over"));z.addEventListener("drop",e=>{e.preventDefault();tryMatch(z,e.dataTransfer.getData("mol"))});z.addEventListener("click",()=>tryMatch(z,selectedMol))});
+    function resetMatch(resetAttempts=true){const mol=$("#molecules");mol.innerHTML=original.join(""); $$(".dropzone").forEach((z,i)=>{z.dataset.done="";z.textContent=i===0?"Xylem":i===1?"Phloem":"Xylem"}); if(resetAttempts)attempts[2]=0; wireMolecules()}
+  })();
+  </script>
+</body>
+</html>
